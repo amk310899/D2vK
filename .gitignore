@@ -1,0 +1,9 @@
+# game files never go into the repo (size + EA copyright)
+*.R16
+*.R8
+*.VQA
+*.AUD
+*.aud
+*.DAT
+*.exe
+build/
