@@ -54,7 +54,9 @@
 ### Этап 0 — подготовка (0,5 дня)
 - [ ] Снять «чистую» копию установленной игры в рабочую папку (вне Program Files).
 - [ ] Скрипт `tools/check_clean.py` — хэши всех файлов, чтобы знать, что мы поменяли.
-- [ ] Поставить инструменты сборки: Inno Setup 6 (официальный jrsoftware.org), Aseprite/LibreSprite или Python+Pillow для пиксель-арта.
+- [x] Inno Setup 7.1.1 (официальный релиз jrsoftware, подпись Pyrsys B.V. проверена) → `%USERPROFILE%\Tools\Inno Setup 7\ISCC.exe`.
+- [x] Шейдеры cnc-ddraw (FunkyFr3sh/glsl-shaders, master) → `<игра>\Shaders\` (34 МБ). Пока не включены: в `ddraw.ini` стоит `renderer=direct3d9`.
+- [ ] Пиксель-арт: Python+Pillow (или Aseprite/LibreSprite).
 
 ### Этап 1 — графика рендера (0,5 дня) — пункт 4
 - [ ] Добавить шейдеры cnc-ddraw (github.com/FunkyFr3sh/glsl-shaders: `sharp-bilinear`, `xbr-lv2`, `scalefx`), `ddraw.ini`: `renderer=opengl`, `boxing=true` (целочисленно), `maintas=true`; `dune2000.ini`: `GameWidth=960`, `GameHeight=540` (ровно ×2 до 1080p; 1280×720 — это ×1,5, будет неровно).
