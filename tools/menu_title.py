@@ -9,9 +9,10 @@
 
 usage: python menu_title.py <new_image> <UI_GFX dir> <out_dir> [frame_bottom]
        python menu_title.py <new_image> <UI_GFX dir> <out_dir> <x0 y0 x1 y1>  # меню в рамку с картинки
+       python menu_title.py <new_image> <UI_GFX dir> <out_dir> cover=<y>     # меню как в оригинале
 """
 import struct, sys, os
-from PIL import Image
+from PIL import Image, ImageFilter
 
 FRAME = (220, 150, 420, 335)        # деревянная рамка в Title.tga = GROUPBOX gb 220,150 200x185
 ANIMS = {'LOGOANIM.TGA': (211, 0, 220, 100), 'L_EYE.TGA': (437, 43, 160, 70),
@@ -62,7 +63,7 @@ def move_menu(uil_src, uil_out, inner):
     write_uil(uil_out, head, L)
 
 
-def build(src, gfx, out, frame_bottom=FRAME[3], native_frame=True):
+def build(src, gfx, out, frame_bottom=FRAME[3], native_frame=True, cover_to=0):
     """native_frame=False: рамку не трогаем, берём нарисованную на картинке (меню переносим move_menu).
     frame_bottom: если сгенерированная рамка ниже родной, родная растягивается вниз
     (углы с заклёпками не искажаются), чтобы её закрыть."""
@@ -79,6 +80,16 @@ def build(src, gfx, out, frame_bottom=FRAME[3], native_frame=True):
         fr = tall
     if native_frame:
         bg.paste(fr, FRAME[:2])
+    if cover_to:  # закрыть низ нарисованной рамки под родной: зеркалим полосу песка снизу
+        e = 10  # ширина мягкого края
+        x0, y0, x1 = FRAME[0] - e, FRAME[3], FRAME[2] + e
+        h = cover_to - y0; src_h = min(h, 14)  # ниже 14 строк начинается надпись Copyright
+        donor = bg.crop((x0, cover_to, x1, cover_to + src_h)).transpose(Image.FLIP_TOP_BOTTOM)
+        donor = donor.resize((x1 - x0, h), Image.BICUBIC).filter(ImageFilter.GaussianBlur(0.8))
+        mask = Image.new('L', donor.size, 255)  # мягкие боковые края
+        for i in range(e):
+            for y in range(h): mask.putpixel((i, y), 255 * i // e); mask.putpixel((x1 - x0 - 1 - i, y), 255 * i // e)
+        bg.paste(donor, (x0, y0), mask)
     write_tga16(bg, os.path.join(out, 'Title.tga'))
     bg.save(os.path.join(out, 'Title_preview.png'))
     for name, (x, y, w, h) in ANIMS.items():
@@ -100,6 +111,8 @@ if __name__ == '__main__':
         move_menu(uil, os.path.join(a[3], 'MainMenu.uil'), inner)
         h0, L0 = read_uil(uil); h1, L1 = read_uil(os.path.join(a[3], 'MainMenu.uil'))
         assert h0 == h1 and len(L0) == len(L1), 'структура UIL изменилась'
+    elif len(a) > 4 and a[4].startswith('cover='):  # родная рамка как в оригинале, низ нарисованной закрыть
+        build(a[1], a[2], a[3], cover_to=int(a[4][6:]))
     else:
         build(a[1], a[2], a[3], *(int(v) for v in a[4:5]))
     # self-check: записанный TGA читается и совпадает по размеру с оригиналом
