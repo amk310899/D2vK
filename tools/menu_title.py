@@ -1,0 +1,64 @@
+"""Новая заставка главного меню из готовой картинки 16:10.
+
+Положение рамки, логотипа и глаз берётся из data/UI_DATA/MainMenu.uil:
+  ANIMATION duneLogo 211,0 220x100 | l_eye 437,43 160x70 | r_eye 38,40 160x70
+  BUTTON credits (WWLOGO) 12,364 148x31 | GROUPBOX gb 220,150 200x185 (кнопки 250,170..340)
+Рамку меню вставляем родную из Title.tga, потому что кнопки рисуются по фиксированным
+координатам. Кадры анимаций заполняем одним и тем же куском нового фона,
+поэтому анимации становятся неподвижными.
+
+usage: python menu_title.py <new_image> <UI_GFX dir> <out_dir> [frame_bottom]
+"""
+import struct, sys, os
+from PIL import Image
+
+FRAME = (220, 150, 420, 335)        # деревянная рамка в Title.tga = GROUPBOX gb 220,150 200x185
+ANIMS = {'LOGOANIM.TGA': (211, 0, 220, 100), 'L_EYE.TGA': (437, 43, 160, 70),
+         'R_EYE.TGA': (38, 40, 160, 70)}
+WWLOGO = (12, 364, 148, 31)
+
+
+def write_tga16(im, path):
+    """16-битный TGA (A1R5G5B5, снизу вверх), как в оригинальных файлах игры."""
+    im = im.convert('RGB'); w, h = im.size
+    hdr = struct.pack('<BBBHHBHHHHBB', 0, 0, 2, 0, 0, 0, 0, 0, w, h, 16, 1)
+    px = im.transpose(Image.FLIP_TOP_BOTTOM).get_flattened_data()
+    data = struct.pack('<%dH' % (w * h), *[0x8000 | (r >> 3) << 10 | (g >> 3) << 5 | b >> 3 for r, g, b in px])
+    open(path, 'wb').write(hdr + data + b'\0' * 8 + b'TRUEVISION-XFILE.\0')
+
+
+def build(src, gfx, out, frame_bottom=FRAME[3]):
+    """frame_bottom: нижний край рамки; если сгенерированная рамка ниже родной,
+    родная растягивается вниз (углы с заклёпками не искажаются), чтобы её закрыть."""
+    os.makedirs(out, exist_ok=True)
+    bg = Image.open(src).convert('RGB').resize((640, 400), Image.LANCZOS)
+    fr = Image.open(os.path.join(gfx, 'Title.tga')).convert('RGB').crop(FRAME)
+    if frame_bottom > FRAME[3]:
+        w, h, c = fr.size[0], fr.size[1], 30
+        new_h = frame_bottom - FRAME[1]
+        tall = Image.new('RGB', (w, new_h))
+        tall.paste(fr.crop((0, 0, w, c)), (0, 0))
+        tall.paste(fr.crop((0, c, w, h - c)).resize((w, new_h - 2 * c), Image.BICUBIC), (0, c))
+        tall.paste(fr.crop((0, h - c, w, h)), (0, new_h - c))
+        fr = tall
+    bg.paste(fr, FRAME[:2])
+    write_tga16(bg, os.path.join(out, 'Title.tga'))
+    bg.save(os.path.join(out, 'Title_preview.png'))
+    for name, (x, y, w, h) in ANIMS.items():
+        n = Image.open(os.path.join(gfx, name)).size[0] // w
+        tile = bg.crop((x, y, x + w, y + h)); strip = Image.new('RGB', (w * n, h))
+        for i in range(n): strip.paste(tile, (i * w, 0))
+        write_tga16(strip, os.path.join(out, name))
+    x, y, w, h = WWLOGO
+    write_tga16(bg.crop((x, y, x + w, y + h)), os.path.join(out, 'WWLOGO.TGA'))
+    return bg
+
+
+if __name__ == '__main__':
+    a = sys.argv
+    build(a[1], a[2], a[3], *(int(v) for v in a[4:5]))
+    # self-check: записанный TGA читается и совпадает по размеру с оригиналом
+    for n in ['Title.tga', *ANIMS, 'WWLOGO.TGA']:
+        o = Image.open(os.path.join(a[2], n)); m = Image.open(os.path.join(a[3], n))
+        assert o.size == m.size, (n, o.size, m.size)
+    print('ok')
