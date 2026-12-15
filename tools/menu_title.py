@@ -8,6 +8,7 @@
 поэтому анимации становятся неподвижными.
 
 usage: python menu_title.py <new_image> <UI_GFX dir> <out_dir> [frame_bottom]
+       python menu_title.py <new_image> <UI_GFX dir> <out_dir> <x0 y0 x1 y1>  # меню в рамку с картинки
 """
 import struct, sys, os
 from PIL import Image
@@ -27,13 +28,48 @@ def write_tga16(im, path):
     open(path, 'wb').write(hdr + data + b'\0' * 8 + b'TRUEVISION-XFILE.\0')
 
 
-def build(src, gfx, out, frame_bottom=FRAME[3]):
-    """frame_bottom: нижний край рамки; если сгенерированная рамка ниже родной,
-    родная растягивается вниз (углы с заклёпками не искажаются), чтобы её закрыть."""
+MENU_BUTTONS = ['startCampaignGame 0', 'loadMission 0', 'startSelectedGame 0', 'startMultiplayer 0',
+                'replayIntro 0', 'options 0', 'exit 0']  # сверху вниз, как в оригинале
+
+
+def read_uil(path):
+    d = open(path, 'rb').read(); p = 4; L = []
+    while p < len(d):
+        n = struct.unpack('<H', d[p:p + 2])[0]; L.append(d[p + 2:p + 2 + n]); p += 2 + n
+    return d[:4], L
+
+
+def write_uil(path, head, L):
+    open(path, 'wb').write(head + b''.join(struct.pack('<H', len(s)) + s for s in L))
+
+
+def move_menu(uil_src, uil_out, inner):
+    """Переносит окно меню и 7 кнопок в прямоугольник inner=(x0,y0,x1,y1) (тёмная часть рамки
+    на картинке). Кнопки 140 в ширину по центру, равномерно по высоте."""
+    head, L = read_uil(uil_src)
+    x0, y0, x1, y1 = inner; n = len(MENU_BUTTONS)
+    bh = min(20, (y1 - y0) // n - 1); pitch = (y1 - y0 - bh) // (n - 1)
+    bx = (x0 + x1) // 2 - 70
+    top = y0 + (y1 - y0 - (pitch * (n - 1) + bh)) // 2
+    def s(v): return v.encode() + b'\0'
+    for i, e in enumerate(L):
+        t = e.rstrip(b'\0').decode('latin1')
+        if t == 'GROUPBOX gb':
+            L[i + 1], L[i + 2] = s(f'{x0} {y0}'), s(f'{x1 - x0} {y1 - y0}')
+        elif t.startswith('BUTTON ') and t[7:] in MENU_BUTTONS:
+            k = MENU_BUTTONS.index(t[7:])
+            L[i + 1], L[i + 2] = s(f'{bx}, {top + k * pitch}'), s(f'140, {bh}')
+    write_uil(uil_out, head, L)
+
+
+def build(src, gfx, out, frame_bottom=FRAME[3], native_frame=True):
+    """native_frame=False: рамку не трогаем, берём нарисованную на картинке (меню переносим move_menu).
+    frame_bottom: если сгенерированная рамка ниже родной, родная растягивается вниз
+    (углы с заклёпками не искажаются), чтобы её закрыть."""
     os.makedirs(out, exist_ok=True)
     bg = Image.open(src).convert('RGB').resize((640, 400), Image.LANCZOS)
     fr = Image.open(os.path.join(gfx, 'Title.tga')).convert('RGB').crop(FRAME)
-    if frame_bottom > FRAME[3]:
+    if native_frame and frame_bottom > FRAME[3]:
         w, h, c = fr.size[0], fr.size[1], 30
         new_h = frame_bottom - FRAME[1]
         tall = Image.new('RGB', (w, new_h))
@@ -41,7 +77,8 @@ def build(src, gfx, out, frame_bottom=FRAME[3]):
         tall.paste(fr.crop((0, c, w, h - c)).resize((w, new_h - 2 * c), Image.BICUBIC), (0, c))
         tall.paste(fr.crop((0, h - c, w, h)), (0, new_h - c))
         fr = tall
-    bg.paste(fr, FRAME[:2])
+    if native_frame:
+        bg.paste(fr, FRAME[:2])
     write_tga16(bg, os.path.join(out, 'Title.tga'))
     bg.save(os.path.join(out, 'Title_preview.png'))
     for name, (x, y, w, h) in ANIMS.items():
@@ -56,7 +93,15 @@ def build(src, gfx, out, frame_bottom=FRAME[3]):
 
 if __name__ == '__main__':
     a = sys.argv
-    build(a[1], a[2], a[3], *(int(v) for v in a[4:5]))
+    if len(a) > 7:  # <x0 y0 x1 y1> внутренней части нарисованной рамки: меню переносим туда
+        inner = tuple(int(v) for v in a[4:8])
+        build(a[1], a[2], a[3], native_frame=False)
+        uil = os.path.join(a[2], '..', 'UI_DATA', 'MainMenu.uil')
+        move_menu(uil, os.path.join(a[3], 'MainMenu.uil'), inner)
+        h0, L0 = read_uil(uil); h1, L1 = read_uil(os.path.join(a[3], 'MainMenu.uil'))
+        assert h0 == h1 and len(L0) == len(L1), 'структура UIL изменилась'
+    else:
+        build(a[1], a[2], a[3], *(int(v) for v in a[4:5]))
     # self-check: записанный TGA читается и совпадает по размеру с оригиналом
     for n in ['Title.tga', *ANIMS, 'WWLOGO.TGA']:
         o = Image.open(os.path.join(a[2], n)); m = Image.open(os.path.join(a[3], n))
