@@ -7,13 +7,15 @@ from mis import Mis
 CAT, WC = (30, 31, 32), (33, 34, 35)
 TICK = 25                                  # 25 тиков = 1 секунда игры
 EVERY, FIRST_WC = (120, 240), (40, 120)
-if len(sys.argv) > 3: EVERY, FIRST_WC = (25, 35), (4, 8)   # проверка: всё быстро
+if len(sys.argv) > 3: EVERY, FIRST_WC = (25, 35), (3, 5)   # проверка: всё быстро
 # через сколько секунд в туалет: обычно и первый раз
 NEAR, FAR, SAND_FAR = 6, 10, 14            # пустыня от базы в клетках: ближняя, дальняя граница; запасная, если песок далеко
 SIT, RETURN_AFTER = 6, 30
 # переменные (миссии кампании своих не используют)
 ME, BX, BY, N, S, I, A, B, C, D, HAVE, TRY, NB, NU = range(200, 214)
 ST, TM, TX, TY, GONE, MX, MY, MT = (range(214 + 3 * k, 217 + 3 * k) for k in range(8))
+WT = range(252, 255); FOUND = 251      # WT — через сколько секунд кот перейдёт на другое место
+WALK = (12, 35); PICK = 0                         # PICK — номер события блока выбора места, ставит inject
 SET, ADD, SUB, AND, SHR = 0, 1, 2, 11, 15
 EQ, NE, GE, GT, LE, LT = range(6)
 
@@ -45,9 +47,23 @@ class Script:
     def brk(s): s.ev(253)
     def uprop(s, var, off, size=0): s.ev(140, a0=ME, a1=size, a2=off, a3=I, a4=var, av=1)
     def bprop(s, var, off): s.ev(141, a0=ME, a1=0, a2=off, a3=I, a4=var, av=1)
+    def stroll(s):
+        """случайная свободная клетка базы (камень, 2-6 клеток от дома) -> A, B; FOUND = 1"""
+        s.ev(235, v=PICK)
     def move(s, x, y):
         s.ev(56, a0=ME, av=1, flags=8, skip=I, a4=0); s.ev(80, a0=ME, a4=1, x=x, y=y, cv=3, av=1)
     def retype(s, t): s.ev(53, a0=ME, a2=t, av=1, flags=8, skip=I)
+
+
+def picker(w, h):
+    s = Script(); R = 6; s.ev(233, data=b'cat walk'); s.set(FOUND, 0); s.set(TRY, 0)
+    s.ev(240, data=b'\0' + struct.pack('<IHBB', LT, 0, 0, 1) + bytes((TRY, 0, 0, 0, 0, 0, 0, 0)) + bytes((40, 0, 0, 0, 0, 0, 0, 0))); s.set(TRY, 1, ADD)
+    s.rnd(A, 0, 2 * R); s.set(A, BX, ADD, True); s.rnd(B, 0, 2 * R); s.set(B, BY, ADD, True)
+    s.cond((A, GT, R + 1), (B, GT, R + 1), (A, LT, R + w - 2), (B, LT, R + h - 2)); s.set(A, R, SUB); s.set(B, R, SUB)
+    s.ev(194, a1=A, a2=BX, a3=0, a4=N); s.ev(145, a1=2, a2=4, a3=A, a4=D); s.set(NU, D, SET, True)
+    s.set(D, 14, SHR); s.set(D, 5, AND); s.set(NU, 24, AND)                                   # 1 = пехота да, червь нет: камень; 24 = занято юнитом или зданием
+    s.cond((N, GE, 4), (D, EQ, 1), (NU, EQ, 0)); s.set(FOUND, 1); s.set(TRY, 200); s.end()
+    s.end(); s.end(); s.end(); return s.e
 
 
 def build(w, h, debug=False):
@@ -72,14 +88,14 @@ def build(w, h, debug=False):
         s.els()
         s.set(GONE[c], RETURN_AFTER)
         s.cond((TM[c], GT, 0)); s.set(TM[c], 1, SUB); s.end()
-        # взрыв нароста, оставленного котом
+        # нарост взрывается сам, как природный: «подобрать» его штатной командой игры
         s.cond((MT[c], GT, 0)); s.set(MT[c], 1, SUB)
-        s.cond((MT[c], EQ, 0)); s.ev(70, data=s.mound(MX[c], MY[c])); s.ev(29, a1=1, a3=3, a4=0, x=MX[c], y=MY[c], cv=3); s.end(); s.end()
+        s.cond((MT[c], EQ, 0)); s.ev(71, a0=ME, av=1, data=s.mound(MX[c], MY[c])); s.end(); s.end()
         # кот присел
         s.loop_units((1, 0, WC[c]))
         s.cond((TM[c], EQ, 0))
         s.retype(CAT[c]); s.uprop(MX[c], 74); s.uprop(MY[c], 75); s.set(MT[c], 20); s.set(ST[c], 3); s.rnd(TM[c], *EVERY)
-        s.set(A, BX, SET, True); s.set(B, BY, SET, True); s.set(B, 3, ADD); s.move(A, B)
+        s.rnd(WT[c], *WALK); s.stroll(); s.cond((FOUND, EQ, 0)); s.set(A, BX, SET, True); s.set(B, BY, SET, True); s.set(B, 3, ADD); s.end(); s.move(A, B)
         s.end(); s.brk(); s.end()
         # кот гуляет
         s.loop_units((1, 0, CAT[c])); s.uprop(D, 16)
@@ -92,6 +108,10 @@ def build(w, h, debug=False):
         s.cond((D, LE, 3), (TM[c], LT, 55)); s.set(ST[c], 0); s.rnd(TM[c], 20, 40); s.els()                                  # не дошёл: попробует позже
         s.cond((D, GT, 3), (A, NE, TX[c], 'v'), (B, NE, TY[c], 'v'), (TM[c], LT, 58)); s.set(ST[c], 0); s.rnd(TM[c], *EVERY); s.end()   # игрок отдал другой приказ
         s.end(); s.end(); s.end()
+        s.cond((ST[c], EQ, 0), (TM[c], GT, 0), (D, LE, 3))                                                                  # прогулка по базе, если кот рядом с ней
+        s.cond((WT[c], GT, 0)); s.set(WT[c], 1, SUB); s.els(); s.rnd(WT[c], *WALK)
+        s.uprop(A, 74); s.uprop(B, 75); s.ev(194, a1=A, a2=BX, a3=0, a4=N)
+        s.cond((N, LE, 81)); s.stroll(); s.cond((FOUND, EQ, 1)); s.move(A, B); s.end(); s.end(); s.end(); s.uprop(D, 16); s.end()
         s.cond((ST[c], EQ, 0), (TM[c], EQ, 0), (D, LE, 3))
         # ищем свободную клетку песка в кольце вокруг базы
         s.set(TRY, 0); s.ev(240, data=b'\0' + struct.pack('<IHBB', LT, 0, 0, 1) + bytes((TRY, 0, 0, 0, 0, 0, 0, 0)) + bytes((60, 0, 0, 0, 0, 0, 0, 0)))
@@ -119,7 +139,8 @@ Script.mound = mound
 
 def inject(src, dst, debug=False):
     m = Mis(src); w, h = struct.unpack('<HH', open(os.path.join(os.path.dirname(src), os.path.basename(src)[1:-4] + '.MAP'), 'rb').read(4))
-    at = len(m.events); m.events += build(w, h, debug)
+    global PICK
+    PICK = len(m.events); m.events += picker(w, h); at = len(m.events); m.events += build(w, h, debug)
     m.conds.append(struct.pack('<IIIBBBBBBBBfBBBB', TICK, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0., 0, 3, 0, 3))                      # Timer % 25
     r = Script(); r.ev(235, v=at); e = bytearray(r.e[0]); e[12] = 1; e[19] = len(m.conds) - 1; m.events.append(bytes(e))
     if debug:                              # состояние котов на экране, каждый тик

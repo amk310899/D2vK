@@ -1,12 +1,13 @@
 """Дом отца и Kia Sportage в DATA.R16 (номера кадров не меняются).
 usage: python gfx.py <DATA.R16 исходный> <Templates.bin> <папка src с распакованными архивами> <out DATA.R16> [preview.png]"""
 import math, os, random, struct, sys
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFilter
 import r16
 from templates import Templates, indexes, MB, ME
 
 HOUSE, HOUSE_D, CAR = 3103, 3104, 1934
-REF = dict(house=(-1, 16))        # сдвиг спрайта: x от левого края 3 клеток, низ выше нижнего края участка на 16 px
+REF = dict(house=(-1, 28))        # сдвиг спрайта: x от левого края 3 клеток, низ выше нижнего края участка на 28 px (у родной площадки 29)
+CAR_AT = (32, 30)                  # точка юнита в кадре 64x64: низ машины на +10 px от неё, как у родной техники
 _handle = [0x7D200000]
 
 
@@ -76,6 +77,25 @@ def car_icon_source(src):
     return out.crop(out.getchannel('A').getbbox())
 
 
+def grounded(im, k):
+    """Тень под днищем: пятно машины на земле (k — направление, 11.25 градуса). Без неё машина кажется летящей."""
+    a = math.radians(-k * 11.25); fx, fy = -math.sin(a), -math.cos(a); L, W, R, c = 19.5, 8.4, 5.5, math.cos(math.radians(50))
+    q = []                                                        # прямоугольник со скруглёнными углами: острые углы торчали из-под бамперов
+    for sx, sy, t0 in ((1, 1, 0), (-1, 1, 90), (-1, -1, 180), (1, -1, 270)):
+        for t in range(t0, t0 + 91, 15): q.append((sx * (L - R) + R * math.cos(math.radians(t)), sy * (W - R) + R * math.sin(math.radians(t))))
+    q = [((x * fx - y * fy) + 32, (x * fy + y * fx) * c + 36) for x, y in q]
+    m = Image.new('L', (im.width * 4, im.height * 4)); ImageDraw.Draw(m).polygon([(x * 4, y * 4) for x, y in q], fill=255)
+    m = m.resize(im.size, Image.BOX).point(lambda v: 115 if v > 127 else 0); out = im.copy(); p, s = out.load(), m.load()
+    for x in range(im.width):
+        for y in range(im.height):
+            if p[x, y][3] == 0 and s[x, y]: p[x, y] = (0, 0, 0, 115)
+    solid = out.getchannel('A').point(lambda v: 255 if v else 0).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.MaxFilter(3)).load()
+    for x in range(im.width):                                     # тонкие усики тени от зеркал
+        for y in range(im.height):
+            if p[x, y][3] == 115 and not solid[x, y]: p[x, y] = (0, 0, 0, 0)
+    return out
+
+
 def windows(raw, n):
     """Свет в окнах, пока дом строит: стёкла рендера (голубоватые) мягко загораются тёплым."""
     r = raw.convert('RGBA'); out = []
@@ -96,7 +116,10 @@ if __name__ == '__main__':
     def anchor(im): return (REF['house'][0], im.height + REF['house'][1])
     F[HOUSE], F[HOUSE_D] = to_frames(H, [anchor(i) for i in H], F[HOUSE])
     cars = [Image.open(os.path.join(src, f'car_kia_sportage_A2/sprite/frames/car_{k:02d}.png')).convert('RGBA') for k in range(32)]
-    F[CAR:CAR + 32] = to_frames(cars, [(32, 36)] * 32, F[CAR])
+    boot = [Image.open(os.path.join(src, f'car_kia_sportage_A2/sprite/unload/unload_{k:02d}.png')).convert('RGBA') for k in range(11)]
+    fr = to_frames([grounded(c, k) for k, c in enumerate(cars)] + [grounded(c, 12) for c in boot], [CAR_AT] * 43, F[CAR]); F[CAR:CAR + 32] = fr[:32]
+    u = ix['anim_art'][0]; assert t.name('e_names', 0, 50) == 'EX_HARV'          # разгрузка у завода: открывает багажник
+    for k in range(11): f = fr[32 + k]; f.fmt, f.pal, f.fw, f.fh = 1, fr[0].pal, F[u + k].fw, F[u + k].fh; F[u + k] = f
     a = ix['bld_anim'][t.get('blds', 0, 'anim')]; n = t.d[t.tail + 86 + 4 * ME + t.get('blds', 0, 'anim')]
     raw = Image.open(os.path.join(src, 'house_G5_3x3/sprite/house_G5_3x3_raw_before_palette.png')); w = windows(raw, n)
     F[a:a + n] = to_frames(w, [anchor(H[0])] * n, F[a])

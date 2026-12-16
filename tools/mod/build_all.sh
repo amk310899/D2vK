@@ -10,7 +10,7 @@ python "$H/build_text.py" "$ORIG/data/UI_DATA/TextEng.UIB" "$F/Ui_data/Text.uib"
 cp "$F/Bin/Font.bin" "$D/bin/FONTRus.BIN"; cp "$F/font.fnt" "$D/FONTRus.FNT"; cp "$F/fontcol.fnt" "$D/FONTCOLRus.FNT"
 mkdir -p "$D/GAMESFXRus"; cp "$ORIG/data/GAMESFXEng/"* "$D/GAMESFXRus/"; cp "$RUS/Озвучка от Stream/data/GAMESFX/"* "$D/GAMESFXRus/"
 # заставка
-cp "$SRC/title_screen_v3/game_files/"* "$D/UI_GFX/"; cp "$SRC/texts_D2K/title/Title.tga" "$D/UI_GFX/Title.tga"
+python "$H/title_full.py" "$SRC/title_screen_v3/source/title_art_final.jpg" "$ORIG/data/UI_GFX" "$ORIG/data/UI_DATA" "$D"
 # графика и юниты (всегда от исходных файлов)
 cp "$ORIG/data/bin/Templates.bin" "$D/bin/Templates.bin"
 python "$H/gfx.py" "$ORIG/data/DATA.R16" "$ORIG/data/bin/Templates.bin" "$SRC" "$D/DATA.R16"

@@ -5,7 +5,7 @@
 [Setup]
 AppId={{7D200050-4D41-4B55-9B1E-D2E000502026}
 AppName={#Name}
-AppVersion=1.0
+AppVersion=1.1
 DefaultDirName={autopf}\Dune 2000 MK
 DisableDirPage=auto
 DisableProgramGroupPage=yes
@@ -41,6 +41,7 @@ Source: "{#GameDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autodesktop}\{#Name}"; Filename: "{app}\DUNE2000.EXE"; WorkingDir: "{app}"
+Name: "{autodesktop}\Дюна 2000 — настройки экрана"; Filename: "{app}\Dune2000Config.exe"; WorkingDir: "{app}"
 Name: "{group}\{#Name}"; Filename: "{app}\DUNE2000.EXE"; WorkingDir: "{app}"
 Name: "{group}\Настройки экрана"; Filename: "{app}\Dune2000Config.exe"; WorkingDir: "{app}"
 Name: "{group}\Скачать видеоролики (английские)"; Filename: "{app}\Dune2000Cutscenes.exe"; WorkingDir: "{app}"
@@ -50,23 +51,10 @@ Name: "{group}\Удалить игру"; Filename: "{uninstallexe}"
 Filename: "{app}\DUNE2000.EXE"; WorkingDir: "{app}"; Description: "Начать игру"; Flags: postinstall nowait skipifsilent
 
 [Code]
-function GetSystemMetrics(i: Integer): Integer; external 'GetSystemMetrics@user32.dll stdcall';
-
 procedure InitializeWizard;
 begin
   { весь текст приветствия жирным, чтобы сразу бросился в глаза }
   WizardForm.WelcomeLabel1.Font.Style := [fsBold];
   WizardForm.WelcomeLabel2.Font.Style := [fsBold];
   WizardForm.WelcomeLabel2.Font.Size := WizardForm.WelcomeLabel2.Font.Size + 1;
-end;
-
-procedure CurStepChanged(Step: TSetupStep);
-var w, h: Integer; f: String;
-begin
-  if Step <> ssPostInstall then exit;
-  { поле высотой около 720 точек с пропорциями экрана: растягивается на весь экран, юниты и текст крупные }
-  h := 720; w := (GetSystemMetrics(0) * h div GetSystemMetrics(1)) div 8 * 8;
-  if w < 960 then w := 960;
-  f := ExpandConstant('{app}\dune2000.ini');
-  SetIniInt('Options', 'GameWidth', w, f); SetIniInt('Options', 'GameHeight', h, f);
 end;
