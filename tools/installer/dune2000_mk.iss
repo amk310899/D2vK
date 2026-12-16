@@ -5,7 +5,7 @@
 [Setup]
 AppId={{7D200050-4D41-4B55-9B1E-D2E000502026}
 AppName={#Name}
-AppVersion=1.1
+AppVersion=1.2
 DefaultDirName={autopf}\Dune 2000 MK
 DisableDirPage=auto
 DisableProgramGroupPage=yes
@@ -37,18 +37,25 @@ Name: "{app}\GameSave"; Permissions: users-modify
 
 [Files]
 Source: "{#GameDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion; \
-  Excludes: "\CustomCampaignData,\Launch Dune 2000.exe,\MissionLauncher*,\*.lnk,\spawn.ini,\FAILURE.TXT,*.bak,\stats.dmp,\GameSave\*,\data\GAMESFXFre,\data\GAMESFXGer,\data\GAMESFXSpa"
+  Excludes: "\CustomCampaignData,\Launch Dune 2000.exe,\MissionLauncher*,\*.lnk,\spawn.ini,\mkres\current.txt,\FAILURE.TXT,*.bak,\stats.dmp,\GameSave\*,\data\GAMESFXFre,\data\GAMESFXGer,\data\GAMESFXSpa"
+
+[InstallDelete]
+; ярлык настроек из версии 1.1: разрешение теперь выбирается в главном меню игры
+Type: files; Name: "{autodesktop}\Дюна 2000 — настройки экрана.lnk"
+Type: files; Name: "{group}\Настройки экрана.lnk"
+Type: files; Name: "{app}\mkres\current.txt"
 
 [Icons]
-Name: "{autodesktop}\{#Name}"; Filename: "{app}\DUNE2000.EXE"; WorkingDir: "{app}"
-Name: "{autodesktop}\Дюна 2000 — настройки экрана"; Filename: "{app}\Dune2000Config.exe"; WorkingDir: "{app}"
-Name: "{group}\{#Name}"; Filename: "{app}\DUNE2000.EXE"; WorkingDir: "{app}"
-Name: "{group}\Настройки экрана"; Filename: "{app}\Dune2000Config.exe"; WorkingDir: "{app}"
+Name: "{autodesktop}\{#Name}"; Filename: "{app}\Dune2000MK.exe"; WorkingDir: "{app}"
+Name: "{group}\{#Name}"; Filename: "{app}\Dune2000MK.exe"; WorkingDir: "{app}"
 Name: "{group}\Скачать видеоролики (английские)"; Filename: "{app}\Dune2000Cutscenes.exe"; WorkingDir: "{app}"
 Name: "{group}\Удалить игру"; Filename: "{uninstallexe}"
 
 [Run]
-Filename: "{app}\DUNE2000.EXE"; WorkingDir: "{app}"; Description: "Начать игру"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\Dune2000MK.exe"; WorkingDir: "{app}"; Description: "Начать игру"; Flags: postinstall nowait skipifsilent
+
+[UninstallDelete]
+Type: files; Name: "{app}\mkres\current.txt"
 
 [Code]
 procedure InitializeWizard;

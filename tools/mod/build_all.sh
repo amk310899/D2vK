@@ -13,7 +13,7 @@ python "$H/build_text.py" "$ORIG/data/UI_DATA/TextEng.UIB" "$F/Ui_data/Text.uib"
 cp "$F/Bin/Font.bin" "$D/bin/FONTRus.BIN"; cp "$F/font.fnt" "$D/FONTRus.FNT"; cp "$F/fontcol.fnt" "$D/FONTCOLRus.FNT"
 mkdir -p "$D/GAMESFXRus"; cp "$ORIG/data/GAMESFXEng/"* "$D/GAMESFXRus/"; cp "$RUS/Озвучка от Stream/data/GAMESFX/"* "$D/GAMESFXRus/"
 # заставка
-python "$H/title_full.py" "$SRC/title_screen_v3/source/title_art_final.jpg" "$ORIG/data/UI_GFX" "$ORIG/data/UI_DATA" "$D"
+python "$H/title_full.py" "$SRC/title_screen_v3/source/title_art_final.jpg" "$ORIG/data/UI_GFX" "$ORIG/data/UI_DATA" "$GAME"
 # графика и юниты (всегда от исходных файлов)
 cp "$ORIG/data/bin/Templates.bin" "$D/bin/Templates.bin"
 python "$H/gfx.py" "$ORIG/data/DATA.R16" "$ORIG/data/bin/Templates.bin" "$SRC" "$D/DATA.R16"
@@ -21,3 +21,6 @@ python "$H/cats.py" "$D" "$SRC"
 # поведение котов в 43 миссиях кампании
 python "$H/cat_script.py" "$ORIG/data/Missions" "$D/Missions"; echo
 python "$H/test_rules.py" "$D/Missions"
+# программа запуска: выбор разрешения в меню игры
+CSC="/c/Windows/Microsoft.NET/Framework/v4.0.30319/csc.exe"; ICO=${ICO:-C:/D2K_Build/out/dune.ico}
+"$CSC" -nologo -target:winexe -platform:x86 "-win32icon:$(cygpath -w "$ICO")" "-out:$(cygpath -w "$GAME/Dune2000MK.exe")" "$(cygpath -w "$H/../launcher/Dune2000MK.cs")"
