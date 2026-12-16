@@ -19,6 +19,7 @@ OutputBaseFilename=Dune2000_MK_Setup
 UninstallDisplayName={#Name}
 UninstallDisplayIcon={app}\DUNE2000.EXE
 PrivilegesRequired=admin
+PrivilegesRequiredOverridesAllowed=commandline
 SetupIconFile={#OutDir}\dune.ico
 ShowLanguageDialog=no
 
@@ -36,7 +37,7 @@ Name: "{app}\GameSave"; Permissions: users-modify
 
 [Files]
 Source: "{#GameDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion; \
-  Excludes: "\CustomCampaignData\*,\Launch Dune 2000.exe,\MissionLauncher*,\*.lnk,\spawn.ini,\FAILURE.TXT,*.bak,\stats.dmp,\GameSave\*,\data\GAMESFXFre\*,\data\GAMESFXGer\*,\data\GAMESFXSpa\*"
+  Excludes: "\CustomCampaignData,\Launch Dune 2000.exe,\MissionLauncher*,\*.lnk,\spawn.ini,\FAILURE.TXT,*.bak,\stats.dmp,\GameSave\*,\data\GAMESFXFre,\data\GAMESFXGer,\data\GAMESFXSpa"
 
 [Icons]
 Name: "{autodesktop}\{#Name}"; Filename: "{app}\DUNE2000.EXE"; WorkingDir: "{app}"
