@@ -1,0 +1,20 @@
+#!/bin/sh
+# Вся сборка мода: чистая игра -> папка GAME с модом.
+# usage: build_all.sh <установленная Gruntmods 1.6.7> <GAME> <SRC: распакованные архивы мода> <RUS: распакованный русификатор>
+set -e
+ORIG=$1; GAME=$2; SRC=$3; RUS=$4; H=$(cd "$(dirname "$0")" && pwd); D=$GAME/data; F="$RUS/Текст от Фаргус/Data"
+export PYTHONIOENCODING=utf-8
+[ -d "$D" ] || cp -r "$ORIG" "$GAME"
+# русский язык: набор Rus рядом с Eng, выбирается Language=Rus в dune2000.ini
+python "$H/build_text.py" "$ORIG/data/UI_DATA/TextEng.UIB" "$F/Ui_data/Text.uib" "$F/Bin/Font.bin" "$SRC/texts_D2K/strings_ru.json" "$D/UI_DATA/TextRus.UIB"
+cp "$F/Bin/Font.bin" "$D/bin/FONTRus.BIN"; cp "$F/font.fnt" "$D/FONTRus.FNT"; cp "$F/fontcol.fnt" "$D/FONTCOLRus.FNT"
+mkdir -p "$D/GAMESFXRus"; cp "$ORIG/data/GAMESFXEng/"* "$D/GAMESFXRus/"; cp "$RUS/Озвучка от Stream/data/GAMESFX/"* "$D/GAMESFXRus/"
+# заставка
+cp "$SRC/title_screen_v3/game_files/"* "$D/UI_GFX/"; cp "$SRC/texts_D2K/title/Title.tga" "$D/UI_GFX/Title.tga"
+# графика и юниты (всегда от исходных файлов)
+cp "$ORIG/data/bin/Templates.bin" "$D/bin/Templates.bin"
+python "$H/gfx.py" "$ORIG/data/DATA.R16" "$ORIG/data/bin/Templates.bin" "$SRC" "$D/DATA.R16"
+python "$H/cats.py" "$D" "$SRC"
+# поведение котов в 43 миссиях кампании
+python "$H/cat_script.py" "$ORIG/data/Missions" "$D/Missions"; echo
+python "$H/test_rules.py" "$D/Missions"
