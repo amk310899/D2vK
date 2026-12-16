@@ -4,7 +4,10 @@ usage: python cat_script.py <папка с исходными миссиями> 
 import os, re, struct, sys
 from mis import Mis
 
-CAT, WC = (30, 31, 32), (33, 34, 35)
+HARV, KIA = 8, 30                             # см. cats.py; анимацию разгрузки по типу юнита выбирает patch_exe.py
+# DUNE2000.DAT (Gruntmods 1.6.7): очередь доставки карриолом, 10 записей по 56 байт у каждой стороны; байт — тип первого юнита
+DELIVERY, SIDE_STEP, SLOT = 0x7BEB64, 0x26990, 56
+CAT, WC = (31, 32, 33), (34, 35, 36)
 TICK = 25                                  # 25 тиков = 1 секунда игры
 EVERY, FIRST_WC = (120, 240), (40, 120)
 if len(sys.argv) > 3: EVERY, FIRST_WC = (25, 35), (3, 5)   # проверка: всё быстро
@@ -70,11 +73,11 @@ def build(w, h, debug=False):
     s = Script(); s.ev(233, data=b'cats')
     s.ev(161, a4=ME); s.set(HAVE, 0); s.set(NB, 0)
     # где база: любой боец -> любое здание -> дом (стройплощадка)
-    s.loop_units((1, 3, 30)); s.uprop(BX, 74); s.uprop(BY, 75); s.set(HAVE, 1); s.brk(); s.end()
+    s.loop_units((1, 3, 31)); s.uprop(BX, 74); s.uprop(BY, 75); s.set(HAVE, 1); s.brk(); s.end()
     s.loop_blds(); s.bprop(BX, 22); s.bprop(BY, 23); s.set(HAVE, 1); s.set(NB, 1); s.brk(); s.end()
     s.loop_blds((3, 0, 2)); s.bprop(BX, 22); s.bprop(BY, 23); s.set(BX, 1, ADD); s.set(BY, 1, ADD); s.brk(); s.end()
     # всё потеряно: коты уходят, иначе миссию нельзя было бы проиграть
-    s.cond((HAVE, EQ, 0)); s.ev(50, a0=ME, a4=1, av=1, data=s.flt((1, 2, 30))); s.els()
+    s.cond((HAVE, EQ, 0)); s.ev(50, a0=ME, a4=1, av=1, data=s.flt((1, 2, 31))); s.els()
     for c in range(3):
         s.ev(130, a0=ME, a1=N, av=1, data=s.flt((1, 0, CAT[c]))); s.ev(130, a0=ME, a1=A, av=1, data=s.flt((1, 0, WC[c]))); s.set(N, A, ADD, True)
         s.cond((N, EQ, 0))
@@ -143,6 +146,17 @@ def inject(src, dst, debug=False):
     PICK = len(m.events); m.events += picker(w, h); at = len(m.events); m.events += build(w, h, debug)
     m.conds.append(struct.pack('<IIIBBBBBBBBfBBBB', TICK, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0., 0, 3, 0, 3))                      # Timer % 25
     r = Script(); r.ev(235, v=at); e = bytearray(r.e[0]); e[12] = 1; e[19] = len(m.conds) - 1; m.events.append(bytes(e))
+    # Kia — только у игрока: каждый тик его харвестеры меняются на Kia, у врагов всё родное
+    side = 'AHO'.index(os.path.basename(src)[1].upper()); k = Script()
+    k.ev(53, a0=side, a2=KIA, data=k.flt((1, 0, HARV)));
+    for o in range(8):
+        if o != side: k.ev(53, a0=o, a2=HARV, data=k.flt((1, 0, KIA)))
+    # под карриолом, который везёт игроку новый харвестер, тоже Kia
+    k.set(A, DELIVERY + SIDE_STEP * side); k.ev(241, a2=N, v=0, a6=9); k.ev(148, a1=0, a4=B, v=A, av=32)
+    k.cond((B, EQ, HARV)); k.ev(48, a1=0, a3=SET, v=A, a6=KIA, av=32); k.end(); k.set(A, SLOT, ADD); k.end()
+    m.events += k.e
+    for i, c in enumerate(m.conds):                                                              # «у игрока нет харвестера» теперь про Kia
+        if c[25] == 1 and c[24] == side and c[27] == HARV: m.conds[i] = c[:27] + bytes([KIA])
     if debug:                              # состояние котов на экране, каждый тик
         g = Script(); g.ev(124, a2=214, a3=12, a4=1); g.ev(124, a2=240, a3=12, a4=2); g.ev(161, a4=ME); g.ev(124, a2=BX, a3=2, a4=3); g.ev(124, a2=MX[0], a3=6, a4=4); g.e = g.e[::-1]; m.events += g.e
     m.save(dst); return len(m.events), w, h

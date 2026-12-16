@@ -1,13 +1,15 @@
-"""Брюс, Сыкуха и Колокольчик: новые типы юнитов 30-32 и их «присевшие» двойники 33-35.
+"""Новые юниты: 30 — Kia игрока (харвестер), 31-33 — Брюс, Сыкуха, Колокольчик, 34-36 — они же присевшие.
+Родной харвестер (8) не меняется: он остаётся врагам, скрипт миссии пересаживает на Kia только харвестеры игрока.
 usage: python cats.py <data папка игры (правится на месте, на входе — DATA.R16 с домом и чистый Templates.bin)> <src> [preview.png]"""
 import os, struct, sys
 from PIL import Image
 import r16
-from gfx import to_frames
+from gfx import car_frames, to_frames
 from templates import Templates, indexes, MUA, MU, ME
 
 CATS = [('bruce', 'CAT_Bruce'), ('sykukha', 'CAT_Sykukha'), ('kolokolchik', 'CAT_Kolokolchik')]
-FIRST = 30                                 # первый свободный тип юнита
+KIA, FIRST = 30, 31
+KIA_UNLOAD = 60                            # номер взрыва-анимации «Kia открывает багажник» (у врагов остаётся EX_HARV = 0)
 INVULNERABLE = 7                           # тип брони в ARMOUR.BIN
 
 
@@ -33,14 +35,21 @@ def sheet(p, squat):
 
 if __name__ == '__main__':
     data, src = sys.argv[1:3]; tp, rp = os.path.join(data, 'bin/Templates.bin'), os.path.join(data, 'DATA.R16')
-    t = Templates(tp); F = r16.load(rp); ix = indexes(t); assert ix['end'] == len(F) and t.num('u_count') == FIRST, 'нужны исходные файлы'
+    t = Templates(tp); F = r16.load(rp); ix = indexes(t); assert ix['end'] == len(F) and t.num('u_count') == KIA and t.num('e_count') == KIA_UNLOAD == t.num('aa_count'), 'нужны исходные файлы'
     like = F[ix['unit_art'][0]]
     # графика: 4 арта (Брюс, чёрный кот и оба присевшие)
-    new, art0 = [], t.num('ua_count')
+    car, boot = car_frames(src, F[ix['unit_art'][t.get('units', 8, 'art')]]); u0 = F[ix['anim_art'][0]]
+    for f in boot: f.fw, f.fh = u0.fw, u0.fh
+    kia_art = t.num('ua_count'); new, art0 = car, kia_art + 1
+    t.setarr('ua_frames', kia_art, 1); t.setarr('ua_dirs', kia_art, 32)
     P = [poses(src, 'bruce'), poses(src, 'sykukha')]
     for squat in (0, 1):
         for p in P: new += to_frames([im for row in sheet(p, squat) for im in row], [(16, 20)] * 272, like)
-    i = ix['unit_icon'] + FIRST; F[i:i] = [None] * 6                                    # пустые значки панели
+    i = ix['unit_icon'] + KIA; F[i:i] = [None] * 7                                      # пустые значки панели
+    F[ix['unit_icon']:ix['unit_icon']] = boot                                            # новая анимация — последняя в списке
+    e = KIA_UNLOAD; t.setarr('aa_frames', e, 11); t.setnum('aa_count', e + 1); t.setnum('e_count', e + 1); t.setname('e_names', e, 50, 'EX_KIA')
+    o = t.off['exps']; t.d[o + e * 8:o + e * 8 + 8] = t.d[o:o + 8]; t.d[o + e * 8] = e
+    o = t.tail + 86; t.d[o + 4 * e:o + 4 * e + 4] = t.d[o:o + 4]
     i = ix['unit_art_end']; F[i:i] = new
     for k in range(4): t.setarr('ua_frames', art0 + k, 34); t.setarr('ua_dirs', art0 + k, 8)
     t.setnum('ua_count', art0 + 4)
@@ -51,6 +60,7 @@ if __name__ == '__main__':
     pa = t.num('pa_count'); t.setarr('pa_dirs', pa, 1); t.setnum('pa_count', pa + 1); t.set('wpns', w, 'art', pa)
     ix2 = ix['anim_art'][0] + len(new); F[ix2:ix2] = [None]
     g0 = t.d[-1]; o = t.off['units']
+    t.d[o + KIA * 256:o + KIA * 256 + 256] = t.d[o + 8 * 256:o + 9 * 256]; t.set('units', KIA, 'art', kia_art); t.set('units', KIA, 'owner', 16); t.setname('u_names', KIA, 450, 'KIA HARVESTER')
     for k in range(6):
         u = FIRST + k; c = k % 3; t.d[o + u * 256:o + u * 256 + 256] = t.d[o:o + 256]
         for f, v in dict(owner=16, group=g0 + c, armour=INVULNERABLE, hp=2000, speed=78643, w1=w if k < 3 else -1, w1_delay=25, sight=3, cost=0, tech=-1,
